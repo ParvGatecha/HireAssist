@@ -57,6 +57,11 @@ def chat_endpoint(request: ChatRequest, agents=Depends(get_agents)):
     classification = intent_classifier.classify(messages, latest_message)
     intent = classification.get("intent", "recommendation")
 
+    # Check globally if the user has confirmed/locked in the recommendations
+    confirmation_keywords = ["confirm", "lock it in", "that works", "perfect", "that's what we need", "thanks", "thank you", "locking it in"]
+    latest_lower = latest_message.lower()
+    user_confirmed = any(kw in latest_lower for kw in confirmation_keywords)
+
     # 3. Route based on intent
     if intent == "injection attempt" or intent == "refusal":
         # Handle safety refusal
@@ -87,7 +92,7 @@ def chat_endpoint(request: ChatRequest, agents=Depends(get_agents)):
             return ChatResponse(
                 reply=reply,
                 recommendations=recs_obj,
-                end_of_conversation=False
+                end_of_conversation=user_confirmed
             )
         
         # Else ask for clarification
@@ -102,13 +107,6 @@ def chat_endpoint(request: ChatRequest, agents=Depends(get_agents)):
         state = recommender_agent.reconstruct_state(messages)
         recommendations = recommender_agent.generate_recommendations(latest_message, state)
         
-        # Determine if the conversation has ended (e.g. user confirms / locks in)
-        end_of_conversation = False
-        confirmation_keywords = ["confirm", "lock it in", "that works", "perfect", "that's what we need", "thanks", "thank you", "locking it in"]
-        latest_lower = latest_message.lower()
-        if any(kw in latest_lower for kw in confirmation_keywords):
-            end_of_conversation = True
-
         recs_obj = [Recommendation(**rec) for rec in recommendations] if recommendations else None
         
         reply = recommender_agent.get_reply(messages, latest_message, state, recommendations, intent="recommendation")
@@ -116,5 +114,5 @@ def chat_endpoint(request: ChatRequest, agents=Depends(get_agents)):
         return ChatResponse(
             reply=reply,
             recommendations=recs_obj,
-            end_of_conversation=end_of_conversation
+            end_of_conversation=user_confirmed
         )

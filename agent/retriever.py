@@ -199,7 +199,8 @@ class SHLRetriever:
             boost = 0.0
             
             # 1. Language Filter / Boost
-            lang_pref = state.get("language_preference", "").strip().lower()
+            lang_pref = state.get("language_preference") or ""
+            lang_pref = lang_pref.strip().lower()
             if lang_pref:
                 item_langs = [l.lower() for l in item.get("languages", [])]
                 if any(lang_pref in l for l in item_langs):
@@ -208,39 +209,41 @@ class SHLRetriever:
                     boost -= 1.0  # Penalize if it doesn't match requested language
 
             # 2. Test Type preference match
-            test_type_pref = state.get("test_type_preference", [])
+            test_type_pref = state.get("test_type_preference") or []
             # e.g., ["Personality & Behavior", "Ability & Aptitude"]
             item_test_type = item.get("test type", "")
             # Check keys matching
             item_keys = [k.lower() for k in item.get("keys", [])]
             for pref in test_type_pref:
-                if pref.lower() in item_keys:
+                if pref and pref.lower() in item_keys:
                     boost += 0.3
                 
                 # Check letter mappings
-                if "personality" in pref.lower() and "P" in item_test_type:
+                if pref and "personality" in pref.lower() and "P" in item_test_type:
                     boost += 0.3
-                if "ability" in pref.lower() and "A" in item_test_type:
+                if pref and "ability" in pref.lower() and "A" in item_test_type:
                     boost += 0.3
-                if "skills" in pref.lower() and "K" in item_test_type:
+                if pref and "skills" in pref.lower() and "K" in item_test_type:
                     boost += 0.3
-                if "situational" in pref.lower() and "B" in item_test_type:
+                if pref and "situational" in pref.lower() and "B" in item_test_type:
                     boost += 0.3
 
             # 3. Technical requirement / Skill match
-            tech_reqs = state.get("technical_requirements", [])
+            tech_reqs = state.get("technical_requirements") or []
             item_name_lower = item.get("name", "").lower()
             item_desc_lower = item.get("description", "").lower()
             
             for req in tech_reqs:
-                req_lower = req.lower()
-                if req_lower in item_name_lower:
-                    boost += 0.4
-                elif req_lower in item_desc_lower:
-                    boost += 0.15
+                if req:
+                    req_lower = req.lower()
+                    if req_lower in item_name_lower:
+                        boost += 0.4
+                    elif req_lower in item_desc_lower:
+                        boost += 0.15
 
             # 4. Role / Job family match
-            role = state.get("role", "").lower()
+            role = state.get("role") or ""
+            role = role.lower()
             if role:
                 item_job_family = item.get("job family", "").lower()
                 if any(word in item_job_family for word in role.split()):
